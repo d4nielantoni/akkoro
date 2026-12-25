@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var escapeKey: Any?
     private var dataChanges: AnyCancellable?
     private var refreshTimer: Timer?
+    private var updateTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: [MenuIcon.key: MenuIcon.fallback])
@@ -64,10 +65,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateStatusItem()
 
         // O ícone acompanha os dados, que são buscados ao abrir e a cada 15 minutos.
-        dataChanges = StoreData.shared.$apps.receive(on: RunLoop.main).sink { [weak self] _ in
+        dataChanges = StoreData.shared.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.updateStatusItem() }
         }
         StoreData.shared.refresh()
+        StoreData.shared.checkForUpdate()
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
+            MainActor.assumeIsolated { StoreData.shared.checkForUpdate() }
+        }
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { _ in
             MainActor.assumeIsolated { StoreData.shared.refresh() }
         }
@@ -103,11 +108,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusItem() {
         guard let button = statusItem.button else { return }
-        // Como um sinal: normal quando está tudo em ordem, vermelho quando algo pede você.
-        let pending = StoreData.shared.apps.filter(\.needsYou).count
+        // Como um semáforo: a cor diz o que está acontecendo (ver Signal).
+        let data = StoreData.shared
+        let color = Signal.current(apps: data.apps, hasUpdate: data.release != nil, news: data.news).color
+        let summary = Signal.summary(apps: data.apps, update: data.release?.version, news: data.news)
         let icon = MenuIcon.image(UserDefaults.standard.integer(forKey: MenuIcon.key))
-        button.image = pending > 0 ? MenuIcon.tinted(icon, .systemRed) : icon
-        button.setAccessibilityLabel(tr("Akkoro, \(pending) apps need you", "Akkoro, \(pending) apps precisam de você"))
+        button.image = color.map { MenuIcon.tinted(icon, $0) } ?? icon
+        button.toolTip = summary
+        button.setAccessibilityLabel(summary)
     }
 
     @objc private func togglePanel() {
@@ -119,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         StoreData.shared.refreshIfStale()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+        StoreData.shared.news = [] // abriu o painel, a boa notícia foi vista
         outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.closePanel() }
         }

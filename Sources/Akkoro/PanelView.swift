@@ -145,6 +145,15 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if let release = data.release {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tr("Akkoro \(release.version) is available", "Akkoro \(release.version) disponível")).fontWeight(.semibold)
+                Link(tr("Get the update", "Baixar a atualização"), destination: release.page)
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
         if !data.connected {
             notice(tr("Connect the App Store", "Conecte a App Store"), tr("Open Settings → Accounts and choose your key.", "Abra Ajustes → Contas e escolha a sua chave."))
             Button(action: openSettings) {
@@ -255,8 +264,6 @@ struct PanelView: View {
                     "Até \(shortDate(data.sales.last?.date ?? "")). Valor que você recebe, convertido pela cotação de hoje; o pagamento da Apple pode variar."))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-            Link(tr("Rates by ExchangeRate-API", "Cotações por ExchangeRate-API"), destination: URL(string: "https://www.exchangerate-api.com")!)
-                .font(.system(size: 10))
         }
     }
 

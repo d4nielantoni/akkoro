@@ -37,7 +37,7 @@ With more than one app published, knowing what is in review, what was rejected a
 ### Status
 
 - **What needs you first.** Rejected versions, and approved ones waiting for release, show up on top.
-- **A quiet icon.** It stays neutral until something needs you, then turns red.
+- **An icon that tells you.** Red for a rejection, blue when Akkoro has an update, green for a fresh approval (until you open the panel), orange while something is in review, neutral otherwise. Hover it to see why.
 - **Where each app is.** The current version and its state: draft, waiting, in review, approved, rejected or live.
 - **The next step.** Open an app to see what to do now, with a link to it in App Store Connect.
 - **Always current.** Refreshes when you open it and every 15 minutes.
@@ -54,7 +54,7 @@ With more than one app published, knowing what is in review, what was rejected a
 
 ## Private by default
 
-The App Store Connect key is stored in the macOS Keychain and is only used to sign requests sent to Apple. There is no telemetry, no server in the middle and no Akkoro account. The only other request fetches exchange rates from [ExchangeRate-API](https://www.exchangerate-api.com) and carries no account data.
+The App Store Connect key is stored in the macOS Keychain and is only used to sign requests sent to Apple. There is no telemetry, no server in the middle and no Akkoro account. The only other request fetches exchange rates from the open [exchange-api](https://github.com/fawazahmed0/exchange-api) project and carries no account data.
 
 ## Languages
 

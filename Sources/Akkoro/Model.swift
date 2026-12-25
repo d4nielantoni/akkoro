@@ -117,6 +117,11 @@ final class StoreData: ObservableObject {
     @Published var sales: [SalesDay] = []
     @Published var salesError: String?
     @Published var rates = Rates.cached
+    @Published var release: AppRelease?
+    /// Aprovações ainda não vistas; some quando o painel é aberto.
+    @Published var news = Set(UserDefaults.standard.stringArray(forKey: "news") ?? []) {
+        didSet { UserDefaults.standard.set(Array(news), forKey: "news") }
+    }
     @Published var updatedAt: Date?
     @Published var error: String?
     @Published var loading = false
@@ -128,6 +133,10 @@ final class StoreData: ObservableObject {
             generation += 1 // descarta uma busca que ainda esteja em andamento
             (connected, apps, reviews, updatedAt, error, loading) = (false, [], [], nil, nil, false)
             (sales, salesError) = ([], nil)
+            if !Vault.exists("apple") {
+                news = []
+                UserDefaults.standard.removeObject(forKey: "known")
+            }
             if Vault.exists("apple") {
                 connected = true
                 error = tr("Couldn't read the key from the Mac Keychain. Allow access and refresh.", "Não consegui ler a chave no Chaves do Mac. Permita o acesso e atualize.")
@@ -142,6 +151,11 @@ final class StoreData: ObservableObject {
             do {
                 let result = try await Self.fetch(credentials, previous: apps)
                 guard current == generation else { return }
+                var known = UserDefaults.standard.dictionary(forKey: "known") as? [String: String] ?? [:]
+                var fresh = news
+                Approvals.update(apps: result.apps, known: &known, news: &fresh)
+                UserDefaults.standard.set(known, forKey: "known")
+                news = fresh
                 (apps, reviews, updatedAt, error) = (result.apps, result.reviews, Date(), result.warning)
                 rates = await Rates.load()
                 // Vendas vêm depois, para o status aparecer logo.
@@ -163,6 +177,10 @@ final class StoreData: ObservableObject {
             }
             loading = false
         }
+    }
+
+    func checkForUpdate() {
+        Task { release = await AppRelease.newer() }
     }
 
     func refreshIfStale() {
