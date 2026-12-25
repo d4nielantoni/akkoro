@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
     private var settingsWindow: NSWindow?
+    private var submitWindow: NSWindow?
     private var outsideClick: Any?
     private var escapeKey: Any?
     private var dataChanges: AnyCancellable?
@@ -81,7 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // enquanto a pessoa mexe nos Ajustes.
         popover.behavior = .applicationDefined
         popover.animates = true
-        let host = NSHostingController(rootView: PanelView(openSettings: { [weak self] in self?.openSettings() }))
+        let host = NSHostingController(rootView: PanelView(openSettings: { [weak self] in self?.openSettings() },
+                                                          openSubmit: { [weak self] in self?.openSubmit($0) }))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
 
@@ -112,7 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let button = statusItem.button else { return }
         // Como um semáforo: a cor diz o que está acontecendo (ver Signal).
         let data = StoreData.shared
-        let color = Signal.current(apps: data.apps, hasUpdate: data.release != nil, news: data.news).color
+        let color = Signal.current(apps: data.apps, hasUpdate: data.release != nil, news: data.news,
+                                   robotFailed: Robot().apps().contains { $0.outcome == .failed }).color
         let summary = Signal.summary(apps: data.apps, update: data.release?.version, news: data.news)
         let icon = MenuIcon.image(UserDefaults.standard.integer(forKey: MenuIcon.key))
         button.image = color.map { MenuIcon.tinted(icon, $0) } ?? icon
@@ -146,6 +149,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         [outsideClick, escapeKey].compactMap { $0 }.forEach(NSEvent.removeMonitor)
         outsideClick = nil
         escapeKey = nil
+    }
+
+    private func openSubmit(_ app: StoreApp) {
+        guard let credentials = Vault.load(AppleCredentials.self, from: "apple") else { return }
+        closePanel()
+        submitWindow?.close()
+        let view = SubmitView(app: app, api: .live(credentials), close: { [weak self] in self?.submitWindow?.close() })
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.title = tr("Submit for review", "Enviar para revisão")
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        submitWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func openSettings() {

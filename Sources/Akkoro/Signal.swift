@@ -2,14 +2,14 @@ import AppKit
 
 /// A cor do ícone na barra de menu. Havendo mais de um motivo, vale o primeiro da lista.
 enum Signal: Equatable {
-    case rejected   // vermelho: a Apple recusou uma versão
+    case rejected   // vermelho: a Apple recusou uma versão ou o robô falhou
     case update     // azul: há uma versão nova do Akkoro
     case approved   // verde: acabou de ser aprovado; some quando o painel é aberto
     case reviewing  // laranja: há versão na fila ou em análise
     case calm       // neutro
 
-    static func current(apps: [StoreApp], hasUpdate: Bool, news: Set<String>) -> Signal {
-        if apps.contains(where: { $0.status == .rejected }) { return .rejected }
+    static func current(apps: [StoreApp], hasUpdate: Bool, news: Set<String>, robotFailed: Bool = false) -> Signal {
+        if robotFailed || apps.contains(where: { $0.status == .rejected }) { return .rejected }
         if hasUpdate { return .update }
         if apps.contains(where: { news.contains($0.id) }) { return .approved }
         if apps.contains(where: { $0.status == .inReview || $0.status == .waiting }) { return .reviewing }

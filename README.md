@@ -52,6 +52,12 @@ With more than one app published, knowing what is in review, what was rejected a
 
 - **Latest ratings.** Recent comments from all your apps in one list.
 
+### Submit for review
+When a processed build is waiting, send it to Apple from the menu bar: pick a saved message (one text per store language), check the summary and confirm. Needs a key with the Admin or App Manager role. Nothing is submitted without your confirmation.
+
+### Release robot
+If you run a release script of your own on this Mac, a Robot tab shows what it did for each app and lets you run it now or pause it. It looks for `~/.app-release-robot/run.sh`, its LaunchAgent and `~/Library/Logs/app-release-robot.log`.
+
 ## Private by default
 
 The App Store Connect key is stored in the macOS Keychain and is only used to sign requests sent to Apple. There is no telemetry, no server in the middle and no Akkoro account. The only other request fetches exchange rates from the open [exchange-api](https://github.com/fawazahmed0/exchange-api) project and carries no account data.

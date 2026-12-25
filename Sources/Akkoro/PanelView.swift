@@ -8,7 +8,7 @@ private enum Metrics {
 }
 
 private enum Tab: String, CaseIterable, Identifiable {
-    case today, apps, numbers, reviews
+    case today, apps, numbers, reviews, robot
     var id: Self { self }
     var title: String {
         switch self {
@@ -16,6 +16,7 @@ private enum Tab: String, CaseIterable, Identifiable {
         case .apps: "Apps"
         case .numbers: tr("Numbers", "Números")
         case .reviews: tr("Reviews", "Avaliações")
+        case .robot: tr("Robot", "Robô")
         }
     }
     var symbol: String {
@@ -24,6 +25,7 @@ private enum Tab: String, CaseIterable, Identifiable {
         case .apps: "square.grid.2x2"
         case .numbers: "chart.bar"
         case .reviews: "star"
+        case .robot: "" // desenhado em RobotIcon: o sistema não tem um símbolo de robô
         }
     }
 }
@@ -80,6 +82,7 @@ private struct HeightKey: PreferenceKey {
 
 struct PanelView: View {
     let openSettings: () -> Void
+    var openSubmit: (StoreApp) -> Void = { _ in }
 
     @ObservedObject private var data = StoreData.shared
     @State private var tab = Tab.today
@@ -115,13 +118,16 @@ struct PanelView: View {
 
     private var tabBar: some View {
         HStack(spacing: 2) {
-            ForEach(Tab.allCases) { item in
+            ForEach(Tab.allCases.filter { $0 != .robot || Robot().installed }) { item in
                 let active = tab == item
                 Button {
                     tab = item
                     selected = nil
                 } label: {
-                    Image(systemName: item.symbol)
+                    Group {
+                        if item == .robot { Image(nsImage: RobotIcon.image).renderingMode(.template) }
+                        else { Image(systemName: item.symbol) }
+                    }
                         .font(.system(size: 13.5, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 30)
                         .contentShape(Rectangle())
@@ -148,7 +154,9 @@ struct PanelView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
         }
-        if !data.connected {
+        if tab == .robot {
+            RobotView()
+        } else if !data.connected {
             notice(tr("Connect the App Store", "Conecte a App Store"), tr("It takes three steps.", "São três passos."))
             Button(action: openSettings) {
                 Text(tr("Open Settings", "Abrir Ajustes")).font(.system(size: 11, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 28)
@@ -190,6 +198,8 @@ struct PanelView: View {
             }
         case .numbers:
             numbers
+        case .robot:
+            EmptyView() // tratado acima: não depende da conta conectada
         case .reviews:
             title(tr("Recent reviews", "Avaliações recentes"))
             if data.reviews.isEmpty { notice(tr("No reviews", "Sem avaliações"), tr("No written reviews yet.", "Nenhuma avaliação com texto por enquanto.")) }
@@ -399,7 +409,20 @@ struct PanelView: View {
         .card()
         title(tr("Next step", "Próximo passo"))
         VStack(alignment: .leading, spacing: 8) {
-            Text(app.status.nextStep).font(.system(size: 12))
+            if let next = app.ready.first {
+                Text(tr("Version \(next.version) is processed and waiting for you.",
+                        "A versão \(next.version) está processada e esperando você.")).font(.system(size: 12))
+                Button { openSubmit(app) } label: {
+                    Text(tr("Submit for review…", "Enviar para revisão…"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(app.status.nextStep).font(.system(size: 12))
+            }
             Link(destination: URL(string: "https://appstoreconnect.apple.com/apps")!) {
                 Text(tr("Open in App Store Connect", "Abrir no App Store Connect"))
                     .font(.system(size: 11, weight: .semibold))

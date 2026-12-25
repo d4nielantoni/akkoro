@@ -25,7 +25,7 @@ enum Status: Int, Comparable {
         case .rejected: tr("Rejected", "Recusado")
         case .approved: tr("Approved", "Aprovado")
         case .inReview: tr("In review", "Em análise")
-        case .waiting: tr("Waiting", "Na fila")
+        case .waiting: tr("Waiting for review", "Aguardando análise")
         case .releasing: tr("Releasing", "Liberando")
         case .draft: tr("Draft", "Rascunho")
         case .live: tr("Live", "No ar")
@@ -74,6 +74,7 @@ struct StoreApp: Identifiable {
     let version: String
     let status: Status
     let versionDate: Date? // quando a versão foi criada
+    var ready: [Candidate] = [] // envios prontos para mandar para revisão
 
     /// "Nome: subtítulo da loja" vira "Nome".
     var name: String {
@@ -81,7 +82,7 @@ struct StoreApp: Identifiable {
             .trimmingCharacters(in: .whitespaces) ?? fullName
     }
 
-    var needsYou: Bool { status.needsYou }
+    var needsYou: Bool { status.needsYou || !ready.isEmpty }
 
     var color: Color {
         let palette: [Color] = [.orange, .purple, .teal, .indigo, .pink, .blue]
@@ -89,6 +90,7 @@ struct StoreApp: Identifiable {
     }
 
     var note: String {
+        if let next = ready.first { return tr("\(next.version) ready to submit", "\(next.version) pronta para enviar") }
         let number = tr("version \(version)", "versão \(version)")
         guard let versionDate else { return number }
         let format = RelativeDateTimeFormatter()
@@ -241,8 +243,13 @@ final class StoreData: ObservableObject {
                 ($0.value.status.rawValue, $1.value.date ?? .distantPast, $0.key)
                     < ($1.value.status.rawValue, $0.value.date ?? .distantPast, $1.key)
             }.first?.value
-            let app = StoreApp(id: id, fullName: name, version: chosen?.version ?? "—",
+            var app = StoreApp(id: id, fullName: name, version: chosen?.version ?? "—",
                                status: chosen?.status ?? .draft, versionDate: chosen?.date)
+            do {
+                app.ready = try await Candidate.load(appID: id, api: .live(credentials))
+            } catch {
+                warning = tr("Builds of \(app.name)", "Envios de \(app.name)") + ": " + error.localizedDescription
+            }
             apps.append(app)
 
             var latest: [[String: Any]] = []

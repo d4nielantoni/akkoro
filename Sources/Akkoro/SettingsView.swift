@@ -12,6 +12,7 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             general.tabItem { Label(tr("General", "Geral"), systemImage: "gearshape") }.tag(0)
             AccountsView().tabItem { Label(tr("Accounts", "Contas"), systemImage: "person.crop.circle") }.tag(1)
+            MessagesView().tabItem { Label(tr("Messages", "Mensagens"), systemImage: "text.bubble") }.tag(2)
         }
         .frame(width: 480, height: 480)
     }
