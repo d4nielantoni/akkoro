@@ -28,7 +28,7 @@
   <img src="assets/screens/reviews.png" width="196" alt="Reviews tab with the latest ratings">
 </p>
 
-<p align="center"><sub>Screenshots use made-up apps, with figures hidden. The interface is in Brazilian Portuguese.</sub></p>
+<p align="center"><sub>Screenshots show sample data: versions, statuses and reviews are made up, and figures are hidden. The interface is in Brazilian Portuguese.</sub></p>
 
 With more than one app published, knowing what is in review, what was rejected and what sold means clicking through App Store Connect app by app. Akkoro is a macOS menu bar app that keeps all of it one click away.
 
