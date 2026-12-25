@@ -76,6 +76,7 @@ English and Brazilian Portuguese, following the language of your Mac.
 ## Install
 
 ```sh
+brew trust d4nielantoni/tap
 brew install --cask d4nielantoni/tap/akkoro
 ```
 
