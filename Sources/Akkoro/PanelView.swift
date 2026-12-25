@@ -85,6 +85,7 @@ struct PanelView: View {
     @State private var tab = Tab.today
     @State private var selected: StoreApp.ID?
     @State private var period = 7
+    @State private var hoveredDay: String? // barra sob o mouse
     @AppStorage(Rates.currencyKey) private var currency = "USD"
     @State private var contentHeight: CGFloat = 360
     @AppStorage(MenuIcon.key) private var menuIcon = MenuIcon.fallback
@@ -213,8 +214,27 @@ struct PanelView: View {
                 BarMark(x: .value(tr("Day", "Dia"), String(day.date.suffix(2))), y: .value("Downloads", [day].downloads()))
                     .foregroundStyle(Color.accentColor.gradient)
                     .cornerRadius(3)
+                    .opacity(hoveredDay == nil || hoveredDay == String(day.date.suffix(2)) ? 1 : 0.4)
+                    .annotation(position: .top, spacing: 2) {
+                        if hoveredDay == String(day.date.suffix(2)) {
+                            Text("\([day].downloads())").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                        }
+                    }
             }
             .chartYAxis(.hidden)
+            // Folga no topo para o número caber sobre a barra mais alta.
+            .chartYScale(domain: 0 ... Double(max(data.sales.suffix(7).map { [$0].downloads() }.max() ?? 0, 1)) * 1.25)
+            .chartOverlay { chart in
+                GeometryReader { area in
+                    Color.clear.contentShape(Rectangle()).onContinuousHover { phase in
+                        if case .active(let point) = phase, let frame = chart.plotFrame {
+                            hoveredDay = chart.value(atX: point.x - area[frame].origin.x, as: String.self)
+                        } else {
+                            hoveredDay = nil
+                        }
+                    }
+                }
+            }
             .frame(height: 80)
             .card()
             title(tr("By app", "Por app"))
