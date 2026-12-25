@@ -8,8 +8,16 @@ private enum Metrics {
 }
 
 private enum Tab: String, CaseIterable, Identifiable {
-    case today = "Hoje", apps = "Apps", numbers = "Números", reviews = "Avaliações"
+    case today, apps, numbers, reviews
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .today: tr("Today", "Hoje")
+        case .apps: "Apps"
+        case .numbers: tr("Numbers", "Números")
+        case .reviews: tr("Reviews", "Avaliações")
+        }
+    }
     var symbol: String {
         switch self {
         case .today: "bell"
@@ -127,8 +135,8 @@ struct PanelView: View {
                 .foregroundStyle(active ? Color.accentColor : .secondary)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(active ? Color.accentColor.opacity(0.2) : .clear))
-                .help(item.rawValue)
-                .accessibilityLabel(item.rawValue)
+                .help(item.title)
+                .accessibilityLabel(item.title)
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
@@ -137,16 +145,16 @@ struct PanelView: View {
 
     @ViewBuilder private var content: some View {
         if !data.connected {
-            notice("Conecte a App Store", "Abra Ajustes → Contas e escolha a sua chave.")
+            notice(tr("Connect the App Store", "Conecte a App Store"), tr("Open Settings → Accounts and choose your key.", "Abra Ajustes → Contas e escolha a sua chave."))
             Button(action: openSettings) {
-                Text("Abrir Ajustes").font(.system(size: 11, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 28)
+                Text(tr("Open Settings", "Abrir Ajustes")).font(.system(size: 11, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 28)
             }
             .buttonStyle(CardButton(radius: 7, padding: 0))
         } else {
-            if let error = data.error { notice("Não consegui atualizar", error) }
+            if let error = data.error { notice(tr("Couldn't refresh", "Não consegui atualizar"), error) }
             if data.apps.isEmpty {
                 if data.loading { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
-                else if data.error == nil { notice("Nenhum app", "Esta conta ainda não tem apps.") }
+                else if data.error == nil { notice(tr("No apps", "Nenhum app"), tr("This account has no apps yet.", "Esta conta ainda não tem apps.")) }
             } else {
                 page
                 updated
@@ -158,11 +166,11 @@ struct PanelView: View {
         switch tab {
         case .today:
             let pending = data.apps.filter(\.needsYou)
-            title("Precisa de você", count: pending.count)
-            if pending.isEmpty { notice("Nada pendente", "Nenhum app precisa de você agora.") }
+            title(tr("Needs you", "Precisa de você"), count: pending.count)
+            if pending.isEmpty { notice(tr("All clear", "Nada pendente"), tr("No app needs you right now.", "Nenhum app precisa de você agora.")) }
             ForEach(pending) { row($0) }
             if data.apps.count > pending.count {
-                title("Andando sozinho")
+                title(tr("On track", "Andando sozinho"))
                 group(data.apps.filter { !$0.needsYou })
             }
             if let last = data.sales.last {
@@ -173,43 +181,43 @@ struct PanelView: View {
             if let app = data.apps.first(where: { $0.id == selected }) {
                 detail(app)
             } else {
-                title("Seus apps", count: data.apps.count)
+                title(tr("Your apps", "Seus apps"), count: data.apps.count)
                 group(data.apps)
             }
         case .numbers:
             numbers
         case .reviews:
-            title("Avaliações recentes")
-            if data.reviews.isEmpty { notice("Sem avaliações", "Nenhuma avaliação com texto por enquanto.") }
+            title(tr("Recent reviews", "Avaliações recentes"))
+            if data.reviews.isEmpty { notice(tr("No reviews", "Sem avaliações"), tr("No written reviews yet.", "Nenhuma avaliação com texto por enquanto.")) }
             ForEach(data.reviews.prefix(20)) { review($0) }
         }
     }
 
     @ViewBuilder private var numbers: some View {
-        if let error = data.salesError { notice("Não consegui ler as vendas", error) }
+        if let error = data.salesError { notice(tr("Couldn't read sales", "Não consegui ler as vendas"), error) }
         if data.sales.isEmpty {
             if data.loading { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
-            else if data.salesError == nil { notice("Falta o número de fornecedor", "Informe em Ajustes → Contas.") }
+            else if data.salesError == nil { notice(tr("Vendor number missing", "Falta o número de fornecedor"), tr("Add it in Settings → Accounts.", "Informe em Ajustes → Contas.")) }
         } else {
             let days = Array(data.sales.suffix(period))
-            Picker("Período", selection: $period) {
-                Text("1 dia").tag(1)
-                Text("7 dias").tag(7)
-                Text("30 dias").tag(30)
+            Picker(tr("Period", "Período"), selection: $period) {
+                Text(tr("1 day", "1 dia")).tag(1)
+                Text(tr("7 days", "7 dias")).tag(7)
+                Text(tr("30 days", "30 dias")).tag(30)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             totals(days)
-            title("Downloads por dia")
+            title(tr("Downloads per day", "Downloads por dia"))
             Chart(data.sales.suffix(7), id: \.date) { day in
-                BarMark(x: .value("Dia", String(day.date.suffix(2))), y: .value("Downloads", [day].downloads()))
+                BarMark(x: .value(tr("Day", "Dia"), String(day.date.suffix(2))), y: .value("Downloads", [day].downloads()))
                     .foregroundStyle(Color.accentColor.gradient)
                     .cornerRadius(3)
             }
             .chartYAxis(.hidden)
             .frame(height: 80)
             .card()
-            title("Por app")
+            title(tr("By app", "Por app"))
             VStack(spacing: 8) {
                 ForEach(data.apps) { app in
                     HStack(alignment: .firstTextBaseline) {
@@ -223,26 +231,28 @@ struct PanelView: View {
                 }
             }
             .card()
-            Text("Até \(shortDate(data.sales.last?.date ?? "")). Valor que você recebe, convertido pela cotação de hoje; o pagamento da Apple pode variar.")
+            Text(tr("Through \(shortDate(data.sales.last?.date ?? "")). Your proceeds, converted at today's rate; Apple's payment may differ.",
+                    "Até \(shortDate(data.sales.last?.date ?? "")). Valor que você recebe, convertido pela cotação de hoje; o pagamento da Apple pode variar."))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-            Link("Cotações por ExchangeRate-API", destination: URL(string: "https://www.exchangerate-api.com")!)
+            Link(tr("Rates by ExchangeRate-API", "Cotações por ExchangeRate-API"), destination: URL(string: "https://www.exchangerate-api.com")!)
                 .font(.system(size: 10))
         }
     }
 
     private func shortDate(_ date: String) -> String {
         let parts = date.split(separator: "-")
-        return parts.count == 3 ? "\(parts[2])/\(parts[1])" : date
+        guard parts.count == 3 else { return date }
+        return tr("\(parts[1])/\(parts[2])", "\(parts[2])/\(parts[1])")
     }
 
-    private func dayTitle(_ date: String) -> String { "Dia \(shortDate(date))" }
+    private func dayTitle(_ date: String) -> String { tr("Day", "Dia") + " " + shortDate(date) }
 
     private func totals(_ days: [SalesDay]) -> some View {
         HStack {
             number("Downloads", "\(days.downloads())")
             Divider().frame(height: 30)
-            number("Vendas", days.money(in: currency, rates: data.rates))
+            number(tr("Sales", "Vendas"), days.money(in: currency, rates: data.rates))
         }
         .card()
     }
@@ -258,9 +268,9 @@ struct PanelView: View {
 
     private var updated: some View {
         HStack {
-            if let date = data.updatedAt { Text("Atualizado às \(date.formatted(date: .omitted, time: .shortened))") }
+            if let date = data.updatedAt { Text(tr("Updated at", "Atualizado às") + " " + date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))) }
             Spacer()
-            Button(data.loading ? "Atualizando…" : "Atualizar") { data.refresh() }
+            Button(data.loading ? tr("Refreshing…", "Atualizando…") : tr("Refresh", "Atualizar")) { data.refresh() }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
                 .disabled(data.loading)
@@ -292,12 +302,12 @@ struct PanelView: View {
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(review.score) de 5")
+                .accessibilityLabel(tr("\(review.score) of 5", "\(review.score) de 5"))
             }
             if !review.title.isEmpty { Text(review.title).font(.system(size: 12, weight: .medium)) }
             Text(review.text).font(.system(size: 12)).foregroundStyle(.secondary)
             if let date = review.date {
-                Text(date.formatted(date: .abbreviated, time: .omitted)).font(.system(size: 10)).foregroundStyle(.tertiary)
+                Text(date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(appLocale))).font(.system(size: 10)).foregroundStyle(.tertiary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -345,7 +355,7 @@ struct PanelView: View {
     }
 
     @ViewBuilder private func detail(_ app: StoreApp) -> some View {
-        Button { selected = nil } label: { Label("Seus apps", systemImage: "chevron.left") }
+        Button { selected = nil } label: { Label(tr("Your apps", "Seus apps"), systemImage: "chevron.left") }
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(.secondary)
@@ -359,11 +369,11 @@ struct PanelView: View {
             status(app.status)
         }
         .card()
-        title("Próximo passo")
+        title(tr("Next step", "Próximo passo"))
         VStack(alignment: .leading, spacing: 8) {
             Text(app.status.nextStep).font(.system(size: 12))
             Link(destination: URL(string: "https://appstoreconnect.apple.com/apps")!) {
-                Text("Abrir no App Store Connect")
+                Text(tr("Open in App Store Connect", "Abrir no App Store Connect"))
                     .font(.system(size: 11, weight: .semibold))
                     .frame(maxWidth: .infinity, minHeight: 26)
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor))
@@ -373,7 +383,7 @@ struct PanelView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
         if app.status != .draft {
-            title("Caminho desta versão")
+            title(tr("This version's path", "Caminho desta versão"))
             path(app.status)
         }
     }
@@ -386,7 +396,7 @@ struct PanelView: View {
         case .rejected, .approved, .releasing: 2
         case .live: 3
         }
-        let steps = ["Enviado", "Em análise", current == .rejected ? "Recusado" : "Aprovado", "Na loja"]
+        let steps = [tr("Submitted", "Enviado"), tr("In review", "Em análise"), current == .rejected ? tr("Rejected", "Recusado") : tr("Approved", "Aprovado"), tr("On the store", "Na loja")]
         return VStack(alignment: .leading, spacing: 8) {
             ForEach(steps.indices, id: \.self) { index in
                 let failed = current == .rejected && index == 2
@@ -397,7 +407,7 @@ struct PanelView: View {
                 }
                 .font(.system(size: 12))
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(index > reached ? "pendente" : "feito")
+                .accessibilityValue(index > reached ? tr("pending", "pendente") : tr("done", "feito"))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -423,8 +433,8 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            footerButton("Ajustes", "gearshape", action: openSettings)
-            footerButton("Sair", "power") { NSApp.terminate(nil) }
+            footerButton(tr("Settings", "Ajustes"), "gearshape", action: openSettings)
+            footerButton(tr("Quit", "Sair"), "power") { NSApp.terminate(nil) }
         }
         .padding(.top, 4)
     }

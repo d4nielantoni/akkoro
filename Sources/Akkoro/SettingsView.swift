@@ -9,15 +9,15 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            general.tabItem { Label("Geral", systemImage: "gearshape") }
-            AccountsView().tabItem { Label("Contas", systemImage: "person.crop.circle") }
+            general.tabItem { Label(tr("General", "Geral"), systemImage: "gearshape") }
+            AccountsView().tabItem { Label(tr("Accounts", "Contas"), systemImage: "person.crop.circle") }
         }
         .frame(width: 480, height: 480)
     }
 
     private var general: some View {
         Form {
-            Section("Ícone na barra de menu") {
+            Section(tr("Menu bar icon", "Ícone na barra de menu")) {
                 HStack(spacing: 8) {
                     ForEach(MenuIcon.all, id: \.self) { number in
                         Button { menuIcon = number } label: {
@@ -30,18 +30,18 @@ struct SettingsView: View {
                                     .strokeBorder(menuIcon == number ? Color.accentColor : .clear, lineWidth: 2))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Ícone \(number)")
+                        .accessibilityLabel(tr("Icon \(number)", "Ícone \(number)"))
                         .accessibilityAddTraits(menuIcon == number ? .isSelected : [])
                     }
                 }
             }
-            Section("Geral") {
-                Picker("Moeda das vendas", selection: $currency) {
-                    Text("Dólar (US$)").tag("USD")
-                    Text("Real (R$)").tag("BRL")
+            Section(tr("General", "Geral")) {
+                Picker(tr("Sales currency", "Moeda das vendas"), selection: $currency) {
+                    Text(tr("US dollar (US$)", "Dólar (US$)")).tag("USD")
+                    Text(tr("Brazilian real (R$)", "Real (R$)")).tag("BRL")
                     Text("Euro (€)").tag("EUR")
                 }
-                Toggle("Abrir junto com o Mac", isOn: Binding(get: { opensAtLogin }, set: setOpensAtLogin))
+                Toggle(tr("Open at login", "Abrir junto com o Mac"), isOn: Binding(get: { opensAtLogin }, set: setOpensAtLogin))
                 if let loginError {
                     Text(loginError).font(.caption).foregroundStyle(.red)
                 }
@@ -55,7 +55,7 @@ struct SettingsView: View {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch {
-            loginError = "Não foi possível alterar. Mova o app para a pasta Aplicativos e tente de novo."
+            loginError = tr("Couldn't change it. Move the app to the Applications folder and try again.", "Não foi possível alterar. Mova o app para a pasta Aplicativos e tente de novo.")
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
     }

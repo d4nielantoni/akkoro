@@ -89,11 +89,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Sem este menu, copiar e colar não funcionam nos campos dos Ajustes.
     private static func editMenu() -> NSMenu {
-        let edit = NSMenu(title: "Editar")
-        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let edit = NSMenu(title: tr("Edit", "Editar"))
+        edit.addItem(withTitle: tr("Cut", "Recortar"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: tr("Copy", "Copiar"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: tr("Paste", "Colar"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: tr("Select All", "Selecionar tudo"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let item = NSMenuItem()
         item.submenu = edit
         let menu = NSMenu()
@@ -107,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pending = StoreData.shared.apps.filter(\.needsYou).count
         let icon = MenuIcon.image(UserDefaults.standard.integer(forKey: MenuIcon.key))
         button.image = pending > 0 ? MenuIcon.tinted(icon, .systemRed) : icon
-        button.setAccessibilityLabel("Akkoro, \(pending) apps precisam de você")
+        button.setAccessibilityLabel(tr("Akkoro, \(pending) apps need you", "Akkoro, \(pending) apps precisam de você"))
     }
 
     @objc private func togglePanel() {
@@ -140,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         closePanel()
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            window.title = "Ajustes do Akkoro"
+            window.title = tr("Akkoro Settings", "Ajustes do Akkoro")
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.center()

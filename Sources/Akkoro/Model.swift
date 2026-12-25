@@ -22,13 +22,13 @@ enum Status: Int, Comparable {
 
     var label: String {
         switch self {
-        case .rejected: "Recusado"
-        case .approved: "Aprovado"
-        case .inReview: "Em análise"
-        case .waiting: "Na fila"
-        case .releasing: "Liberando"
-        case .draft: "Rascunho"
-        case .live: "No ar"
+        case .rejected: tr("Rejected", "Recusado")
+        case .approved: tr("Approved", "Aprovado")
+        case .inReview: tr("In review", "Em análise")
+        case .waiting: tr("Waiting", "Na fila")
+        case .releasing: tr("Releasing", "Liberando")
+        case .draft: tr("Draft", "Rascunho")
+        case .live: tr("Live", "No ar")
         }
     }
 
@@ -55,13 +55,13 @@ enum Status: Int, Comparable {
 
     var nextStep: String {
         switch self {
-        case .rejected: "A Apple recusou a versão. Leia o motivo, corrija e envie de novo."
-        case .approved: "A versão foi aprovada e espera você publicar."
-        case .inReview: "Nada a fazer agora. A Apple está analisando."
-        case .waiting: "Nada a fazer agora. A versão está na fila de análise da Apple."
-        case .releasing: "Nada a fazer agora. A Apple está colocando a versão na loja."
-        case .draft: "A versão ainda não foi enviada para análise."
-        case .live: "Tudo certo. Esta versão está na loja."
+        case .rejected: tr("Apple rejected this version. Read the reason, fix it and submit again.", "A Apple recusou a versão. Leia o motivo, corrija e envie de novo.")
+        case .approved: tr("The version was approved and is waiting for you to release it.", "A versão foi aprovada e espera você publicar.")
+        case .inReview: tr("Nothing to do now. Apple is reviewing it.", "Nada a fazer agora. A Apple está analisando.")
+        case .waiting: tr("Nothing to do now. The version is in Apple's review queue.", "Nada a fazer agora. A versão está na fila de análise da Apple.")
+        case .releasing: tr("Nothing to do now. Apple is putting the version on the store.", "Nada a fazer agora. A Apple está colocando a versão na loja.")
+        case .draft: tr("This version hasn't been submitted for review yet.", "A versão ainda não foi enviada para análise.")
+        case .live: tr("All good. This version is on the store.", "Tudo certo. Esta versão está na loja.")
         }
     }
 
@@ -89,10 +89,10 @@ struct StoreApp: Identifiable {
     }
 
     var note: String {
-        let number = "versão \(version)"
+        let number = tr("version \(version)", "versão \(version)")
         guard let versionDate else { return number }
         let format = RelativeDateTimeFormatter()
-        format.locale = Locale(identifier: "pt_BR")
+        format.locale = appLocale
         return "\(number), \(format.localizedString(for: versionDate, relativeTo: Date()))"
     }
 }
@@ -130,7 +130,7 @@ final class StoreData: ObservableObject {
             (sales, salesError) = ([], nil)
             if Vault.exists("apple") {
                 connected = true
-                error = "Não consegui ler a chave no Chaves do Mac. Permita o acesso e atualize."
+                error = tr("Couldn't read the key from the Mac Keychain. Allow access and refresh.", "Não consegui ler a chave no Chaves do Mac. Permita o acesso e atualize.")
             }
             return
         }
@@ -190,7 +190,7 @@ final class StoreData: ObservableObject {
             do {
                 versions = try await AppleStore.list("/v1/apps/\(id)/appStoreVersions?limit=50", token)
             } catch {
-                warning = "Status de \(name): \(error.localizedDescription)"
+                warning = tr("Status of \(name)", "Status de \(name)") + ": " + error.localizedDescription
                 if let old = previous.first(where: { $0.id == id }) { apps.append(old) }
                 continue
             }
@@ -217,7 +217,7 @@ final class StoreData: ObservableObject {
             do {
                 latest = try await AppleStore.list("/v1/apps/\(id)/customerReviews?limit=5&sort=-createdDate", token)
             } catch {
-                warning = "Avaliações de \(app.name): \(error.localizedDescription)"
+                warning = tr("Reviews of \(app.name)", "Avaliações de \(app.name)") + ": " + error.localizedDescription
             }
             for review in latest {
                 guard let reviewID = review["id"] as? String, let a = review["attributes"] as? [String: Any] else { continue }

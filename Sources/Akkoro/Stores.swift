@@ -20,7 +20,7 @@ enum Vault {
         var item = query(account)
         item[kSecValueData as String] = data
         let status = SecItemAdd(item as CFDictionary, nil)
-        guard status == errSecSuccess else { throw StoreError("Não foi possível guardar no Chaves (\(status)).") }
+        guard status == errSecSuccess else { throw StoreError(tr("Couldn't save to the Keychain (\(status)).", "Não foi possível guardar no Chaves (\(status)).")) }
     }
 
     static func load<T: Decodable>(_ type: T.Type, from account: String) -> T? {
@@ -71,7 +71,7 @@ struct GoogleCredentials: Codable {
         guard json?["type"] as? String == "service_account",
               let email = json?["client_email"] as? String,
               let key = json?["private_key"] as? String
-        else { throw StoreError("Este arquivo não é uma conta de serviço do Google.") }
+        else { throw StoreError(tr("This file isn't a Google service account.", "Este arquivo não é uma conta de serviço do Google.")) }
         return (email, key)
     }
 }
@@ -120,7 +120,7 @@ private func reason(_ status: Int, _ data: Data) -> String {
     let apple = (body["errors"] as? [[String: Any]])?.first.flatMap { $0["detail"] as? String ?? $0["title"] as? String }
     let google = (body["error"] as? [String: Any])?["message"] as? String
     let token = body["error_description"] as? String
-    return "Erro \(status): \(apple ?? google ?? token ?? "sem explicação")"
+    return tr("Error", "Erro") + " \(status): \(apple ?? google ?? token ?? tr("no explanation", "sem explicação"))"
 }
 
 private func check(_ title: String, _ run: () async throws -> String) async -> Check {
@@ -134,7 +134,7 @@ enum AppleStore {
     static func token(_ c: AppleCredentials, now: Date = Date()) throws -> String {
         let key: P256.Signing.PrivateKey
         do { key = try P256.Signing.PrivateKey(pemRepresentation: c.privateKey) }
-        catch { throw StoreError("O arquivo .p8 não parece ser uma chave da Apple.") }
+        catch { throw StoreError(tr("The .p8 file doesn't look like an Apple key.", "O arquivo .p8 não parece ser uma chave da Apple.")) }
         let time = Int(now.timeIntervalSince1970)
         let message = try unsignedJWT(
             header: ["alg": "ES256", "kid": c.keyID, "typ": "JWT"],
@@ -158,7 +158,7 @@ enum AppleStore {
     static func test(_ c: AppleCredentials) async -> [Check] {
         var token = ""
         var apps: [(id: String, name: String)] = []
-        let first = await check("Entrar e listar os apps") {
+        let first = await check(tr("Sign in and list apps", "Entrar e listar os apps")) {
             token = try Self.token(c)
             apps = try await list("/v1/apps?limit=200", token).compactMap { item in
                 guard let id = item["id"] as? String,
@@ -170,26 +170,26 @@ enum AppleStore {
         guard first.ok else { return [first] }
         var checks = [first]
 
-        checks.append(await check("Status das versões") {
+        checks.append(await check(tr("Version status", "Status das versões")) {
             var lines: [String] = []
             for app in apps.prefix(20) {
                 let version = try await list("/v1/apps/\(app.id)/appStoreVersions?limit=1", token).first?["attributes"] as? [String: Any]
                 let state = version?["appVersionState"] as? String ?? version?["appStoreState"] as? String
-                lines.append("\(app.name) \(version?["versionString"] as? String ?? "—"): \(state ?? "sem versão")")
+                lines.append("\(app.name) \(version?["versionString"] as? String ?? "—"): \(state ?? tr("no version", "sem versão"))")
             }
             return lines.joined(separator: "\n")
         })
 
-        checks.append(await check("Avaliações") {
+        checks.append(await check(tr("Reviews", "Avaliações")) {
             var total = 0
             for app in apps.prefix(20) {
                 total += try await list("/v1/apps/\(app.id)/customerReviews?limit=5&sort=-createdDate", token).count
             }
-            return "Leitura liberada. \(total) avaliações recentes encontradas."
+            return tr("Access OK. \(total) recent reviews found.", "Leitura liberada. \(total) avaliações recentes encontradas.")
         })
 
-        checks.append(await check("Downloads e vendas") {
-            guard !Vendor.number(c).isEmpty else { throw StoreError("Falta o número de fornecedor.") }
+        checks.append(await check(tr("Downloads and sales", "Downloads e vendas")) {
+            guard !Vendor.number(c).isEmpty else { throw StoreError(tr("The vendor number is missing.", "Falta o número de fornecedor.")) }
             let day = DateFormatter()
             day.locale = Locale(identifier: "en_US_POSIX")
             day.dateFormat = "yyyy-MM-dd"
@@ -198,8 +198,8 @@ enum AppleStore {
             let response = try await get("/v1/salesReports?filter%5Bfrequency%5D=DAILY&filter%5BreportType%5D=SALES"
                 + "&filter%5BreportSubType%5D=SUMMARY&filter%5BvendorNumber%5D=\(vendor)&filter%5BreportDate%5D=\(date)", token)
             switch response.status {
-            case 200: return "Relatório de \(date) recebido."
-            case 404: return "Acesso liberado, sem relatório para \(date)."
+            case 200: return tr("Report for \(date) received.", "Relatório de \(date) recebido.")
+            case 404: return tr("Access OK, no report for \(date).", "Acesso liberado, sem relatório para \(date).")
             default: throw StoreError(reason(response.status, response.data))
             }
         })
@@ -212,7 +212,7 @@ enum AppleStore {
 enum GooglePlay {
     /// O Google entrega a chave em PKCS#8; o sistema quer só a parte RSA de dentro.
     static func rsaKey(_ pem: String) throws -> SecKey {
-        let invalid = StoreError("A chave dentro do .json não pôde ser lida.")
+        let invalid = StoreError(tr("The key inside the .json couldn't be read.", "A chave dentro do .json não pôde ser lida."))
         let body = pem.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined()
         guard let der = Data(base64Encoded: body) else { throw invalid }
         let bytes = [UInt8](der)
@@ -255,7 +255,7 @@ enum GooglePlay {
         var error: Unmanaged<CFError>?
         guard let signature = SecKeyCreateSignature(try rsaKey(c.privateKey), .rsaSignatureMessagePKCS1v15SHA256,
                                                     Data(message.utf8) as CFData, &error) as Data?
-        else { throw StoreError("Não foi possível assinar com a chave do Google.") }
+        else { throw StoreError(tr("Couldn't sign with the Google key.", "Não foi possível assinar com a chave do Google.")) }
         return message + "." + base64URL(signature)
     }
 
@@ -271,7 +271,7 @@ enum GooglePlay {
     }
 
     private static func get(_ url: String, _ token: String) async throws -> [String: Any] {
-        guard let url = URL(string: url) else { throw StoreError("Endereço inválido.") }
+        guard let url = URL(string: url) else { throw StoreError(tr("Invalid address.", "Endereço inválido.")) }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let response = try await send(request)
@@ -284,7 +284,7 @@ enum GooglePlay {
 
     static func test(_ c: GoogleCredentials) async -> [Check] {
         var token = ""
-        let login = await check("Entrar com a conta de serviço") {
+        let login = await check(tr("Sign in with the service account", "Entrar com a conta de serviço")) {
             token = try await accessToken(c)
             return c.clientEmail
         }
@@ -292,18 +292,18 @@ enum GooglePlay {
         var checks = [login]
 
         var apps: [(package: String, name: String)] = []
-        checks.append(await check("Listar os apps") {
+        checks.append(await check(tr("List apps", "Listar os apps")) {
             let found = try await get("https://playdeveloperreporting.googleapis.com/v1beta1/apps:search?pageSize=100", token)
             apps = (found["apps"] as? [[String: Any]] ?? []).compactMap { item in
                 guard let package = item["packageName"] as? String else { return nil }
                 return (package, item["displayName"] as? String ?? package)
             }
-            guard !apps.isEmpty else { throw StoreError("A conta entrou, mas não enxerga nenhum app. Confira o convite no Play Console.") }
+            guard !apps.isEmpty else { throw StoreError(tr("The account signed in but sees no app. Check the invitation in Play Console.", "A conta entrou, mas não enxerga nenhum app. Confira o convite no Play Console.")) }
             return "\(apps.count) apps: " + apps.map(\.name).joined(separator: ", ")
         })
 
         if !apps.isEmpty {
-            checks.append(await check("Status das versões") {
+            checks.append(await check(tr("Version status", "Status das versões")) {
                 var lines: [String] = []
                 for app in apps.prefix(20) {
                     let found = try await get("\(publisher)\(app.package)/tracks/production/releases", token)
@@ -312,29 +312,29 @@ enum GooglePlay {
                             .replacingOccurrences(of: "RELEASE_LIFECYCLE_STATE_", with: "")
                         return "\($0["releaseName"] as? String ?? "—") \(state)"
                     }
-                    lines.append("\(app.name): " + (releases.isEmpty ? "nada em produção" : releases.joined(separator: ", ")))
+                    lines.append("\(app.name): " + (releases.isEmpty ? tr("nothing in production", "nada em produção") : releases.joined(separator: ", ")))
                 }
                 return lines.joined(separator: "\n")
             })
 
-            checks.append(await check("Avaliações") {
+            checks.append(await check(tr("Reviews", "Avaliações")) {
                 var total = 0
                 for app in apps.prefix(20) {
                     total += (try await get("\(publisher)\(app.package)/reviews?maxResults=10", token)["reviews"] as? [Any])?.count ?? 0
                 }
-                return "Leitura liberada. \(total) avaliações recentes encontradas."
+                return tr("Access OK. \(total) recent reviews found.", "Leitura liberada. \(total) avaliações recentes encontradas.")
             })
         }
 
-        checks.append(await check("Downloads e vendas") {
+        checks.append(await check(tr("Downloads and sales", "Downloads e vendas")) {
             let bucket = c.bucket.replacingOccurrences(of: "gs://", with: "")
                 .split(separator: "/").first.map(String.init) ?? ""
             guard bucket.hasPrefix("pubsite_"), bucket.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" })
-            else { throw StoreError("Falta o endereço da pasta de relatórios (começa com pubsite_).") }
+            else { throw StoreError(tr("The reports folder address is missing (it starts with pubsite_).", "Falta o endereço da pasta de relatórios (começa com pubsite_).")) }
             var found: [String] = []
             for folder in ["stats/installs/", "sales/"] {
                 let list = try await get("https://storage.googleapis.com/storage/v1/b/\(bucket)/o?prefix=\(folder)&maxResults=1000", token)
-                found.append("\((list["items"] as? [Any])?.count ?? 0) arquivos em \(folder)")
+                found.append("\((list["items"] as? [Any])?.count ?? 0) " + tr("files in", "arquivos em") + " \(folder)")
             }
             return found.joined(separator: ", ")
         })

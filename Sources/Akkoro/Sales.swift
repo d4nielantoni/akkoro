@@ -54,7 +54,7 @@ extension Array where Element == SalesDay {
             }
         }
         return total.sorted { ($0.key == currency ? "" : $0.key) < ($1.key == currency ? "" : $1.key) }
-            .map { $0.value.formatted(.currency(code: $0.key).locale(Locale(identifier: "pt_BR"))) }
+            .map { $0.value.formatted(.currency(code: $0.key).locale(appLocale)) }
             .joined(separator: " + ")
     }
 }
@@ -66,7 +66,7 @@ actor SalesReports {
 
     static func gunzip(_ data: Data) throws -> String {
         let bytes = [UInt8](data)
-        guard bytes.count > 18, bytes[0] == 0x1f, bytes[1] == 0x8b else { throw StoreError("Relatório em formato inesperado.") }
+        guard bytes.count > 18, bytes[0] == 0x1f, bytes[1] == 0x8b else { throw StoreError(tr("Unexpected report format.", "Relatório em formato inesperado.")) }
         let flags = bytes[3]
         var start = 10
         if flags & 0x04 != 0 { start += 2 + Int(bytes[start]) + Int(bytes[start + 1]) << 8 }
@@ -75,7 +75,7 @@ actor SalesReports {
             start += 1
         }
         if flags & 0x02 != 0 { start += 2 }
-        guard start < bytes.count - 8 else { throw StoreError("Relatório em formato inesperado.") }
+        guard start < bytes.count - 8 else { throw StoreError(tr("Unexpected report format.", "Relatório em formato inesperado.")) }
         let body = Data(bytes[start ..< bytes.count - 8]) as NSData
         return String(decoding: try body.decompressed(using: .zlib) as Data, as: UTF8.self)
     }
@@ -105,7 +105,8 @@ actor SalesReports {
                 if days.isEmpty, back <= 4 { continue }
                 days.append(SalesDay(date: date))
             default:
-                throw StoreError("Vendas: erro \(response.status). Confira o número de fornecedor e o perfil da chave.")
+                throw StoreError(tr("Sales: error \(response.status). Check the vendor number and the key's role.",
+                                     "Vendas: erro \(response.status). Confira o número de fornecedor e o perfil da chave."))
             }
         }
         return days.reversed()

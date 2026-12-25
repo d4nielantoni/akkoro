@@ -35,12 +35,12 @@ private struct AppleAccount: View {
     var body: some View {
         Section("App Store") {
             if let saved {
-                LabeledContent("Chave guardada", value: saved.keyID)
-                TextField("Número de fornecedor", text: $storedVendor)
+                LabeledContent(tr("Saved key", "Chave guardada"), value: saved.keyID)
+                TextField(tr("Vendor number", "Número de fornecedor"), text: $storedVendor)
                     .onSubmit { StoreData.shared.refresh() }
                 HStack {
-                    Button("Testar de novo") { run(saved) }.disabled(busy)
-                    Button("Remover", role: .destructive) {
+                    Button(tr("Test again", "Testar de novo")) { run(saved) }.disabled(busy)
+                    Button(tr("Remove", "Remover"), role: .destructive) {
                         Vault.delete("apple")
                         storedVendor = ""
                         self.saved = nil
@@ -50,13 +50,13 @@ private struct AppleAccount: View {
                     if busy { ProgressView().controlSize(.small) }
                 }
             } else {
-                Text("No App Store Connect: Usuários e acesso → Integrações → App Store Connect API. O número de fornecedor fica em Pagamentos e relatórios financeiros.")
+                Text(tr("In App Store Connect: Users and Access → Integrations → App Store Connect API. Your vendor number is under Payments and Financial Reports.", "No App Store Connect: Usuários e acesso → Integrações → App Store Connect API. O número de fornecedor fica em Pagamentos e relatórios financeiros."))
                     .font(.caption).foregroundStyle(.secondary)
                 TextField("Issuer ID", text: $issuerID)
                 TextField("Key ID", text: $keyID)
-                TextField("Número de fornecedor", text: $vendorNumber)
+                TextField(tr("Vendor number", "Número de fornecedor"), text: $vendorNumber)
                 HStack {
-                    Button(privateKey.isEmpty ? "Escolher arquivo .p8…" : "Arquivo escolhido ✓") {
+                    Button(privateKey.isEmpty ? tr("Choose .p8 file…", "Escolher arquivo .p8…") : tr("File chosen ✓", "Arquivo escolhido ✓")) {
                         guard let file = chooseFile([UTType(filenameExtension: "p8") ?? .data]),
                               let text = String(data: file.data, encoding: .utf8) else { return }
                         privateKey = text
@@ -64,7 +64,7 @@ private struct AppleAccount: View {
                         if keyID.isEmpty, file.name.hasPrefix("AuthKey_") { keyID = String(file.name.dropFirst(8)) }
                     }
                     Spacer()
-                    Button("Guardar e testar", action: save)
+                    Button(tr("Save and test", "Guardar e testar"), action: save)
                         .disabled(busy || issuerID.isEmpty || keyID.isEmpty || privateKey.isEmpty)
                 }
             }
@@ -115,10 +115,10 @@ private struct GoogleAccount: View {
     var body: some View {
         Section("Google Play") {
             if let saved {
-                LabeledContent("Conta guardada", value: saved.clientEmail)
+                LabeledContent(tr("Saved account", "Conta guardada"), value: saved.clientEmail)
                 HStack {
-                    Button("Testar de novo") { run(saved) }.disabled(busy)
-                    Button("Remover", role: .destructive) {
+                    Button(tr("Test again", "Testar de novo")) { run(saved) }.disabled(busy)
+                    Button(tr("Remove", "Remover"), role: .destructive) {
                         Vault.delete("google")
                         self.saved = nil
                         checks = []
@@ -126,11 +126,11 @@ private struct GoogleAccount: View {
                     if busy { ProgressView().controlSize(.small) }
                 }
             } else {
-                Text("Crie uma conta de serviço no Google Cloud, baixe a chave .json e convide o e-mail dela no Play Console (Usuários e permissões). A pasta de relatórios aparece em Baixar relatórios → Copiar URI do Cloud Storage.")
+                Text(tr("Create a service account in Google Cloud, download its .json key and invite its e-mail in Play Console (Users and permissions). The reports folder is under Download reports → Copy Cloud Storage URI.", "Crie uma conta de serviço no Google Cloud, baixe a chave .json e convide o e-mail dela no Play Console (Usuários e permissões). A pasta de relatórios aparece em Baixar relatórios → Copiar URI do Cloud Storage."))
                     .font(.caption).foregroundStyle(.secondary)
-                TextField("Pasta de relatórios (gs://pubsite_…)", text: $bucket)
+                TextField(tr("Reports folder (gs://pubsite_…)", "Pasta de relatórios (gs://pubsite_…)"), text: $bucket)
                 HStack {
-                    Button(privateKey.isEmpty ? "Escolher arquivo .json…" : "Arquivo escolhido ✓") {
+                    Button(privateKey.isEmpty ? tr("Choose .json file…", "Escolher arquivo .json…") : tr("File chosen ✓", "Arquivo escolhido ✓")) {
                         guard let data = chooseFile([.json])?.data else { return }
                         do {
                             (email, privateKey) = try GoogleCredentials.read(data)
@@ -140,7 +140,7 @@ private struct GoogleAccount: View {
                         }
                     }
                     Spacer()
-                    Button("Guardar e testar", action: save).disabled(busy || privateKey.isEmpty)
+                    Button(tr("Save and test", "Guardar e testar"), action: save).disabled(busy || privateKey.isEmpty)
                 }
             }
             if let message { Text(message).foregroundStyle(.red) }

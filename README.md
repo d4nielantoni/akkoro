@@ -28,7 +28,7 @@
   <img src="assets/screens/reviews.png" width="196" alt="Reviews tab with the latest ratings">
 </p>
 
-<p align="center"><sub>Screenshots show sample data: versions, statuses and reviews are made up, and figures are hidden. The interface is in Brazilian Portuguese.</sub></p>
+<p align="center"><sub>Screenshots show sample data: versions, statuses and reviews are made up, and figures are hidden.</sub></p>
 
 With more than one app published, knowing what is in review, what was rejected and what sold means clicking through App Store Connect app by app. Akkoro is a macOS menu bar app that keeps all of it one click away.
 
@@ -56,6 +56,10 @@ With more than one app published, knowing what is in review, what was rejected a
 
 The App Store Connect key is stored in the macOS Keychain and is only used to sign requests sent to Apple. There is no telemetry, no server in the middle and no Akkoro account. The only other request fetches exchange rates from [ExchangeRate-API](https://www.exchangerate-api.com) and carries no account data.
 
+## Languages
+
+English and Brazilian Portuguese, following the language of your Mac.
+
 ## What you need
 
 - macOS 14 or newer
@@ -71,4 +75,4 @@ cd akkoro
 ./build.sh
 ```
 
-It builds the app, installs it in `/Applications` and opens it. Click the icon in the menu bar, open **Ajustes → Contas** (Settings → Accounts) and add your key.
+It builds the app, installs it in `/Applications` and opens it. Click the icon in the menu bar, open **Settings → Accounts** and add your key.
