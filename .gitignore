@@ -1,0 +1,13 @@
+.build/
+build/
+.swiftpm/
+xcuserdata/
+.DS_Store
+
+# Store keys never belong in the repository
+*.p8
+*.p12
+*.pem
+*.key
+*service-account*.json
+.env*

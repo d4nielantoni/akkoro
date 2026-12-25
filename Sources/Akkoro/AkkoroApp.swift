@@ -1,0 +1,152 @@
+import AppKit
+import Combine
+import SwiftUI
+
+@main
+enum AkkoroApp {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory) // só na barra de menu, sem Dock
+        app.run()
+    }
+}
+
+/// Os seis desenhos que a pessoa pode escolher para a barra de menu.
+enum MenuIcon {
+    static let key = "menuIcon"
+    static let all = [1, 7, 8, 9, 10, 15]
+    static let fallback = 8
+
+    static func image(_ number: Int, size: CGFloat = 18) -> NSImage {
+        let n = all.contains(number) ? number : fallback
+        let url = Bundle.main.url(forResource: "\(n)", withExtension: "png", subdirectory: "MenuIcons")
+        let image = url.flatMap(NSImage.init(contentsOf:))
+            ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Akkoro")!
+        image.size = NSSize(width: size, height: size)
+        image.isTemplate = true // o macOS pinta conforme a barra é clara ou escura
+        return image
+    }
+
+    /// Versão colorida do desenho (deixa de ser "template", senão o macOS ignora a cor).
+    static func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
+        let result = NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+        result.isTemplate = false
+        return result
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem!
+    private let popover = NSPopover()
+    private var settingsWindow: NSWindow?
+    private var outsideClick: Any?
+    private var escapeKey: Any?
+    private var dataChanges: AnyCancellable?
+    private var refreshTimer: Timer?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: [MenuIcon.key: MenuIcon.fallback])
+
+        NSApp.mainMenu = Self.editMenu()
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.autosaveName = "AkkoroStatusItem" // o macOS lembra a posição
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(togglePanel)
+        updateStatusItem()
+
+        // O ícone acompanha os dados, que são buscados ao abrir e a cada 15 minutos.
+        dataChanges = StoreData.shared.$apps.receive(on: RunLoop.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateStatusItem() }
+        }
+        StoreData.shared.refresh()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { _ in
+            MainActor.assumeIsolated { StoreData.shared.refresh() }
+        }
+
+        // Fechamento controlado por nós, para o painel continuar aberto
+        // enquanto a pessoa mexe nos Ajustes.
+        popover.behavior = .applicationDefined
+        popover.animates = true
+        if #available(macOS 26.0, *) { popover.hasFullSizeContent = true }
+        let host = NSHostingController(rootView: PanelView(openSettings: { [weak self] in self?.openSettings() }))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateStatusItem() }
+        }
+    }
+
+    /// Sem este menu, copiar e colar não funcionam nos campos dos Ajustes.
+    private static func editMenu() -> NSMenu {
+        let edit = NSMenu(title: "Editar")
+        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem()
+        item.submenu = edit
+        let menu = NSMenu()
+        menu.addItem(item)
+        return menu
+    }
+
+    private func updateStatusItem() {
+        guard let button = statusItem.button else { return }
+        // Como um sinal: normal quando está tudo em ordem, vermelho quando algo pede você.
+        let pending = StoreData.shared.apps.filter(\.needsYou).count
+        let icon = MenuIcon.image(UserDefaults.standard.integer(forKey: MenuIcon.key))
+        button.image = pending > 0 ? MenuIcon.tinted(icon, .systemRed) : icon
+        button.setAccessibilityLabel("Akkoro, \(pending) apps precisam de você")
+    }
+
+    @objc private func togglePanel() {
+        popover.isShown ? closePanel() : showPanel()
+    }
+
+    private func showPanel() {
+        guard let button = statusItem.button else { return }
+        StoreData.shared.refreshIfStale()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closePanel() }
+        }
+        escapeKey = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return event }
+            MainActor.assumeIsolated { self?.closePanel() }
+            return nil
+        }
+    }
+
+    private func closePanel() {
+        popover.performClose(nil)
+        [outsideClick, escapeKey].compactMap { $0 }.forEach(NSEvent.removeMonitor)
+        outsideClick = nil
+        escapeKey = nil
+    }
+
+    private func openSettings() {
+        closePanel()
+        if settingsWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            window.title = "Ajustes do Akkoro"
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+}
