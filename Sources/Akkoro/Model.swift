@@ -116,6 +116,7 @@ final class StoreData: ObservableObject {
     @Published var reviews: [Review] = []
     @Published var sales: [SalesDay] = []
     @Published var salesError: String?
+    @Published var needsVendor = false
     @Published var rates = Rates.cached
     @Published var release: AppRelease?
     /// Aprovações ainda não vistas; some quando o painel é aberto.
@@ -127,6 +128,17 @@ final class StoreData: ObservableObject {
     @Published var loading = false
 
     private var generation = 0
+    private var vendor = UserDefaults.standard.string(forKey: Vendor.key) ?? ""
+
+    /// Chamado quando as preferências mudam: número completo (ou apagado) busca tudo de novo.
+    func vendorChanged() {
+        let now = UserDefaults.standard.string(forKey: Vendor.key) ?? ""
+        guard now != vendor, now.isEmpty || Clipboard.vendorNumber(now) != nil else { return }
+        vendor = now
+        needsVendor = now.isEmpty
+        (sales, salesError) = ([], nil)
+        refresh()
+    }
 
     func refresh() {
         guard let credentials = Vault.load(AppleCredentials.self, from: "apple") else {
@@ -145,6 +157,7 @@ final class StoreData: ObservableObject {
         }
         connected = true
         loading = true
+        needsVendor = Vendor.number(credentials).isEmpty
         generation += 1
         let current = generation
         Task {
@@ -160,6 +173,7 @@ final class StoreData: ObservableObject {
                 rates = await Rates.load()
                 // Vendas vêm depois, para o status aparecer logo.
                 let vendor = Vendor.number(credentials)
+                needsVendor = vendor.isEmpty
                 if !vendor.isEmpty {
                     do {
                         let days = try await SalesReports.shared.last30(

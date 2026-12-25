@@ -75,4 +75,4 @@ cd akkoro
 ./build.sh
 ```
 
-It builds the app, installs it in `/Applications` and opens it. Click the icon in the menu bar, open **Settings → Accounts** and add your key.
+It builds the app, installs it in `/Applications` and opens it. Click the icon in the menu bar and open **Settings**. A three-step guide opens Apple's pages, finds the key file and takes the two codes.

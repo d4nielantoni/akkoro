@@ -111,12 +111,6 @@ struct PanelView: View {
         }
         .padding(Metrics.inset)
         .frame(width: Metrics.width)
-        .background {
-            Rectangle()
-                .fill(.regularMaterial)
-                .overlay(scheme == .light ? Color.white.opacity(0.68) : .black.opacity(0.42))
-                .ignoresSafeArea()
-        }
     }
 
     private var tabBar: some View {
@@ -155,7 +149,7 @@ struct PanelView: View {
             .card()
         }
         if !data.connected {
-            notice(tr("Connect the App Store", "Conecte a App Store"), tr("Open Settings → Accounts and choose your key.", "Abra Ajustes → Contas e escolha a sua chave."))
+            notice(tr("Connect the App Store", "Conecte a App Store"), tr("It takes three steps.", "São três passos."))
             Button(action: openSettings) {
                 Text(tr("Open Settings", "Abrir Ajustes")).font(.system(size: 11, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 28)
             }
@@ -205,9 +199,16 @@ struct PanelView: View {
 
     @ViewBuilder private var numbers: some View {
         if let error = data.salesError { notice(tr("Couldn't read sales", "Não consegui ler as vendas"), error) }
-        if data.sales.isEmpty {
-            if data.loading { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
-            else if data.salesError == nil { notice(tr("Vendor number missing", "Falta o número de fornecedor"), tr("Add it in Settings → Accounts.", "Informe em Ajustes → Contas.")) }
+        if data.needsVendor {
+            VendorCard().card()
+        } else if data.sales.isEmpty {
+            if data.loading {
+                VStack(spacing: 8) {
+                    ProgressView()
+                    Text(tr("Loading sales…", "Carregando as vendas…")).font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 80)
+            }
         } else {
             let days = Array(data.sales.suffix(period))
             Picker(tr("Period", "Período"), selection: $period) {

@@ -5,12 +5,13 @@ struct SettingsView: View {
     @AppStorage(MenuIcon.key) private var menuIcon = MenuIcon.fallback
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    @State private var tab = Vault.exists("apple") ? 0 : 1
     @AppStorage(Rates.currencyKey) private var currency = "USD"
 
     var body: some View {
-        TabView {
-            general.tabItem { Label(tr("General", "Geral"), systemImage: "gearshape") }
-            AccountsView().tabItem { Label(tr("Accounts", "Contas"), systemImage: "person.crop.circle") }
+        TabView(selection: $tab) {
+            general.tabItem { Label(tr("General", "Geral"), systemImage: "gearshape") }.tag(0)
+            AccountsView().tabItem { Label(tr("Accounts", "Contas"), systemImage: "person.crop.circle") }.tag(1)
         }
         .frame(width: 480, height: 480)
     }

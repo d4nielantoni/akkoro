@@ -81,14 +81,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // enquanto a pessoa mexe nos Ajustes.
         popover.behavior = .applicationDefined
         popover.animates = true
-        if #available(macOS 26.0, *) { popover.hasFullSizeContent = true }
         let host = NSHostingController(rootView: PanelView(openSettings: { [weak self] in self?.openSettings() }))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
 
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
                                                object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.updateStatusItem() }
+            MainActor.assumeIsolated {
+                StoreData.shared.vendorChanged()
+                self?.updateStatusItem()
+            }
         }
     }
 
@@ -124,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showPanel() {
         guard let button = statusItem.button else { return }
+        VendorCapture.take() // a pessoa pode ter copiado o número e voltado
         StoreData.shared.refreshIfStale()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()

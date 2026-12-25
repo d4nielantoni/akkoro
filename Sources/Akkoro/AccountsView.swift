@@ -24,20 +24,19 @@ struct AccountsView: View {
 private struct AppleAccount: View {
     @State private var saved = Vault.load(AppleCredentials.self, from: "apple")
     @AppStorage(Vendor.key) private var storedVendor = ""
-    @State private var issuerID = ""
-    @State private var keyID = ""
-    @State private var vendorNumber = ""
-    @State private var privateKey = ""
     @State private var checks: [Check] = []
-    @State private var message: String?
     @State private var busy = false
 
     var body: some View {
-        Section("App Store") {
-            if let saved {
+        if let saved {
+            Section("App Store") {
                 LabeledContent(tr("Saved key", "Chave guardada"), value: saved.keyID)
-                TextField(tr("Vendor number", "Número de fornecedor"), text: $storedVendor)
-                    .onSubmit { StoreData.shared.refresh() }
+                if storedVendor.isEmpty {
+                    VendorCard() // abre a página da Apple e preenche ao copiar
+                } else {
+                    TextField(tr("Vendor number", "Número de fornecedor"), text: $storedVendor)
+                        .onSubmit { StoreData.shared.refresh() }
+                }
                 HStack {
                     Button(tr("Test again", "Testar de novo")) { run(saved) }.disabled(busy)
                     Button(tr("Remove", "Remover"), role: .destructive) {
@@ -49,45 +48,14 @@ private struct AppleAccount: View {
                     }
                     if busy { ProgressView().controlSize(.small) }
                 }
-            } else {
-                Text(tr("In App Store Connect: Users and Access → Integrations → App Store Connect API. Your vendor number is under Payments and Financial Reports.", "No App Store Connect: Usuários e acesso → Integrações → App Store Connect API. O número de fornecedor fica em Pagamentos e relatórios financeiros."))
-                    .font(.caption).foregroundStyle(.secondary)
-                TextField("Issuer ID", text: $issuerID)
-                TextField("Key ID", text: $keyID)
-                TextField(tr("Vendor number", "Número de fornecedor"), text: $vendorNumber)
-                HStack {
-                    Button(privateKey.isEmpty ? tr("Choose .p8 file…", "Escolher arquivo .p8…") : tr("File chosen ✓", "Arquivo escolhido ✓")) {
-                        guard let file = chooseFile([UTType(filenameExtension: "p8") ?? .data]),
-                              let text = String(data: file.data, encoding: .utf8) else { return }
-                        privateKey = text
-                        // O arquivo da Apple se chama AuthKey_<Key ID>.p8
-                        if keyID.isEmpty, file.name.hasPrefix("AuthKey_") { keyID = String(file.name.dropFirst(8)) }
-                    }
-                    Spacer()
-                    Button(tr("Save and test", "Guardar e testar"), action: save)
-                        .disabled(busy || issuerID.isEmpty || keyID.isEmpty || privateKey.isEmpty)
-                }
+                Results(checks: checks)
             }
-            if let message { Text(message).foregroundStyle(.red) }
-            Results(checks: checks)
-        }
-    }
-
-    private func save() {
-        let clean = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let credentials = AppleCredentials(issuerID: clean(issuerID), keyID: clean(keyID),
-                                           vendorNumber: clean(vendorNumber), privateKey: privateKey)
-        do {
-            _ = try AppleStore.token(credentials) // recusa arquivo errado antes de guardar
-            try Vault.save(credentials, as: "apple")
-            saved = credentials
-            storedVendor = credentials.vendorNumber
-            privateKey = ""
-            message = nil
-            StoreData.shared.refresh()
-            run(credentials)
-        } catch {
-            message = error.localizedDescription
+        } else {
+            SetupView { credentials in
+                saved = credentials
+                StoreData.shared.refresh()
+                run(credentials)
+            }
         }
     }
 
@@ -181,10 +149,12 @@ private struct Results: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: check.ok ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .foregroundStyle(check.ok ? .green : .red)
-                    .accessibilityLabel(check.ok ? "Funcionou" : "Falhou")
+                    .accessibilityLabel(check.ok ? tr("Worked", "Funcionou") : tr("Failed", "Falhou"))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(check.title).fontWeight(.medium)
-                    Text(check.detail).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    if !check.ok {
+                        Text(check.detail).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
                 }
             }
         }
