@@ -11,3 +11,9 @@ xcuserdata/
 *.key
 *service-account*.json
 .env*
+
+# Certificates and signing requests
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile

@@ -76,6 +76,14 @@ English and Brazilian Portuguese, following the language of your Mac.
 ## Install
 
 ```sh
+brew install --cask d4nielantoni/tap/akkoro
+```
+
+Or download the zip from the [latest release](https://github.com/d4nielantoni/akkoro/releases/latest) and drag Akkoro to Applications. The app is signed and notarized by Apple.
+
+To build it yourself:
+
+```sh
 git clone https://github.com/d4nielantoni/akkoro.git
 cd akkoro
 ./build.sh
