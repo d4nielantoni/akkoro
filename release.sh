@@ -6,6 +6,7 @@ set -e
 cd "$(dirname "$0")"
 : "${TEAM_ID:?}" "${ASC_KEY_PATH:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+BUILD=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' Resources/Info.plist)
 swift build -c release --arch arm64 --arch x86_64
 BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
 
@@ -27,7 +28,7 @@ cat > "$ARCHIVE/Info.plist" <<EOF
 <key>ApplicationPath</key><string>Applications/Akkoro.app</string>
 <key>CFBundleIdentifier</key><string>com.danielantoni.akkoro</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>$BUILD</string>
 <key>SigningIdentity</key><string>Apple Development</string>
 <key>Team</key><string>$TEAM_ID</string>
 </dict>

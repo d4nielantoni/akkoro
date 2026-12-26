@@ -57,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: [MenuIcon.key: MenuIcon.fallback])
 
-        NSApp.mainMenu = Self.editMenu()
+        NSApp.mainMenu = mainMenu()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.autosaveName = "AkkoroStatusItem" // o macOS lembra a posição
@@ -96,18 +96,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Sem este menu, copiar e colar não funcionam nos campos dos Ajustes.
-    private static func editMenu() -> NSMenu {
-        let edit = NSMenu(title: tr("Edit", "Editar"))
-        edit.addItem(withTitle: tr("Cut", "Recortar"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: tr("Copy", "Copiar"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: tr("Paste", "Colar"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: tr("Select All", "Selecionar tudo"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        let item = NSMenuItem()
-        item.submenu = edit
+    /// Os menus do topo, visíveis com uma janela aberta. Sem o de Editar, copiar e colar não funcionam.
+    private func mainMenu() -> NSMenu {
+        func item(_ title: String, _ action: Selector, _ key: String) -> NSMenuItem {
+            NSMenuItem(title: title, action: action, keyEquivalent: key)
+        }
         let menu = NSMenu()
-        menu.addItem(item)
+        for (title, items) in [
+            ("Akkoro", [item(tr("Settings…", "Ajustes…"), #selector(showSettings), ","), .separator(),
+                        item(tr("Quit Akkoro", "Encerrar Akkoro"), #selector(NSApplication.terminate(_:)), "q")]),
+            (tr("Edit", "Editar"), [item(tr("Undo", "Desfazer"), Selector(("undo:")), "z"), .separator(),
+                                    item(tr("Cut", "Recortar"), #selector(NSText.cut(_:)), "x"),
+                                    item(tr("Copy", "Copiar"), #selector(NSText.copy(_:)), "c"),
+                                    item(tr("Paste", "Colar"), #selector(NSText.paste(_:)), "v"),
+                                    item(tr("Select All", "Selecionar tudo"), #selector(NSText.selectAll(_:)), "a")]),
+            (tr("Window", "Janela"), [item(tr("Minimize", "Minimizar"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+                                      item(tr("Close", "Fechar"), #selector(NSWindow.performClose(_:)), "w")]),
+        ] {
+            let submenu = NSMenu(title: title)
+            items.forEach(submenu.addItem)
+            let holder = NSMenuItem()
+            holder.submenu = submenu
+            menu.addItem(holder)
+        }
         return menu
+    }
+
+    /// Com uma janela aberta o Akkoro vira um app comum (Dock e ⌘Tab); ao fechar, volta só para a barra de menu.
+    private func present(_ window: NSWindow) {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowWillClose(_:)),
+                                               name: NSWindow.willCloseNotification, object: window)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func windowWillClose(_ notification: Notification) {
+        let closing = notification.object as? NSWindow
+        let others = [settingsWindow, submitWindow].compactMap { $0 }
+            .contains { $0 !== closing && ($0.isVisible || $0.isMiniaturized) }
+        if !others { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// Abrir o app de novo (Finder, Spotlight ou Dock) mostra a janela.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettings()
+        return false
+    }
+
+    @objc private func showSettings() {
+        openSettings()
     }
 
     private func updateStatusItem() {
@@ -162,21 +201,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         submitWindow = window
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        present(window)
     }
 
     private func openSettings() {
         closePanel()
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
+            let host = NSHostingController(rootView: SettingsView())
+            host.sizingOptions = [] // o tamanho é da janela, que a pessoa pode mudar
+            let window = NSWindow(contentViewController: host)
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.title = tr("Akkoro Settings", "Ajustes do Akkoro")
-            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.contentMinSize = NSSize(width: 720, height: 500)
+            window.setContentSize(NSSize(width: 860, height: 600))
             window.isReleasedWhenClosed = false
             window.center()
+            window.setFrameAutosaveName("AkkoroSettings") // lembra tamanho e lugar
             settingsWindow = window
         }
-        NSApp.activate(ignoringOtherApps: true)
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        if let settingsWindow { present(settingsWindow) }
     }
 }
